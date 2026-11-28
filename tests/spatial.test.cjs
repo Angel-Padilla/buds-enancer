@@ -146,7 +146,8 @@ test('a source overhead uses the responses measured up there', () => {
 });
 
 test('music plays from two speakers in front, each on its own channel, at the file sample rate', () => {
-  const { sources, table, gain, roomGain } = speakerScene({ ears: 'pp9', headScale: 1.1, roomDb: 0 }, 48_000);
+  const { DEFAULT_SPEAKERS } = makeLoader()('src/speakerLayout.js');
+  const { sources, table, gain, roomGain } = speakerScene({ ears: 'pp9', headScale: 1.1, roomDb: 0 }, 48_000, DEFAULT_SPEAKERS);
   assert.deepEqual(sources.filter((source) => source.delay === 0).map(({ channel, azimuth, gain: direct }) => [channel, azimuth, direct]), [[0, 330, 1], [1, 30, 1]]);
   assert.equal(sources.length, 6);
   // The table stays at 44.1 kHz for the player to resample: 256 taps become 279 at 48 kHz.
@@ -156,7 +157,11 @@ test('music plays from two speakers in front, each on its own channel, at the fi
   assert.ok(heard(table, 'left', 66) > 1.5 * heard(table, 'right', 66));
   assert.ok(gain < 1 && roomGain < 0.1);
   // Farther speakers keep their loudness and gain room.
-  const far = speakerScene('A', 44_100, 2.5);
+  const far = speakerScene('A', 44_100, { ...DEFAULT_SPEAKERS, distance: 2.5 });
   assert.equal(far.sources[0].gain, 1);
-  assert.ok(far.roomGain > speakerScene('A', 44_100).roomGain);
+  assert.ok(far.roomGain > speakerScene('A', 44_100, DEFAULT_SPEAKERS).roomGain);
+  // A speaker placed overhead keeps its height and its reflections.
+  const raised = speakerScene('A', 44_100, { ...DEFAULT_SPEAKERS, left: { azimuth: 300, elevation: 45 } });
+  assert.deepEqual([raised.sources[0].azimuth, raised.sources[0].elevation], [300, 45]);
+  assert.equal(raised.sources.length, 6);
 });

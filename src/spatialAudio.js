@@ -336,24 +336,24 @@ function circularConvolve(source, impulses) {
   });
 }
 
-const SPEAKER_ANGLES = [330, 30];
 const SPEAKER_REFLECTIONS = 2;
 const SPEAKER_REFLECTION_TAPS = 128;
 // Two speakers add up, so leave room for both at full level. The echo sits well below them.
 const SPEAKER_GAIN = 10 ** (-8 / 20);
 const SPEAKER_ECHO_DB = -24;
 
-// Two virtual speakers in the room for stereo music at the file's sample rate: the left
-// channel plays from the front left and the right channel from the front right. Their
-// loudness stays the same at any distance; farther speakers only sound more of the room.
-export function speakerScene(model, sampleRate, distance = REFERENCE_DISTANCE) {
+// Two virtual speakers in the room for stereo music at the file's sample rate. `layout`
+// gives the direction of the left and right speaker and their distance. Their loudness
+// stays the same at any distance; farther speakers only sound more of the room.
+export function speakerScene(model, sampleRate, layout) {
+  const { distance } = layout;
   const fitted = asModel(model);
   const table = impulseTable(fitted);
   // The player resamples the table to the file's rate. Filter lengths are counted at that rate.
   const taps = Math.ceil(table.taps * sampleRate / ears.sampleRate);
   const room = 10 ** (fitted.roomDb / 20);
-  const sources = SPEAKER_ANGLES.flatMap((angle, channel) => {
-    const [direct, ...reflections] = roomSources({ angle, distance }, sampleRate, room);
+  const sources = [layout.left, layout.right].flatMap(({ azimuth, elevation }, channel) => {
+    const [direct, ...reflections] = roomSources({ angle: azimuth, elevation, distance }, sampleRate, room);
     const strongest = reflections.sort((a, b) => b.gain - a.gain).slice(0, SPEAKER_REFLECTIONS);
     return [{ ...direct, taps }, ...strongest.map((source) => ({ ...source, taps: Math.min(taps, SPEAKER_REFLECTION_TAPS) }))]
       .map((source) => ({ ...source, gain: source.gain / direct.gain, channel }));

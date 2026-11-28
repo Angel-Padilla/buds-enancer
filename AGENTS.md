@@ -23,6 +23,7 @@ The original idea for (3) was to record a known sound with the earbuds' ambient 
 | `src/spatialAudio.js` | The whole sound model: ear tables, head size, room, distance, height, test sound, virtual speakers. |
 | `src/spatialFit.js`, `spatialCheck.js` | Pure logic of the fit and the four-direction check. |
 | `src/SpatialCheckScreen.js`, `SpatialFitScreen.js`, `DistanceCheckScreen.js`, `ListenScreen.js` | Screens. |
+| `src/speakerLayout.js`, `SpeakerSphere.js` | Where the two virtual speakers are, and the top-view control that places them. |
 | `src/useHeadAudio.js`, `useSystemEq.js`, `useTonePlayback.js`, `useAutoAdvance.js` | Hooks: native player and head tracker, system equalizer, file playback, auto-continue with pause. |
 | `src/profileStorage.js` | Saved profile, versioned and validated on load. |
 | `modules/system-eq` | Native module: per-ear `DynamicsProcessing` on the global output session, kept alive by a foreground service. |
@@ -51,6 +52,7 @@ The original idea for (3) was to record a known sound with the earbuds' ambient 
 6. **Listen.** Music through two virtual speakers using the fit.
 7. **Auto-continue and pause** in every test, at the owner's request.
 8. **Distance and height.** Full-sphere data, floor and ceiling reflections, distance as a scene parameter, nod and tilt tracking.
+9. **Speaker placement.** A top view of the sphere around the listener in Listen: straight above is the centre, ear level is a ring, the rim is 40° down. Dragging a speaker moves it while music plays; the native renderer fades the moved sources in over one block. The layout is saved in the profile as `speakers`.
 
 ## Things that are easy to get wrong
 
@@ -66,7 +68,7 @@ The original idea for (3) was to record a known sound with the earbuds' ambient 
 - JavaScript unit tests: `npm test`.
 - Native renderer unit tests: `cd android && ./gradlew :head-audio:testDebugUnitTest` (needs `npx expo prebuild --platform android` first).
 - The owner tests on their own phone and prefers that to emulator runs. Turning, pause and resume, the fit and Listen were confirmed working there before distance and height were added.
-- Not confirmed on a device: the direction of nodding in head tracking, the distance check, playback of files that are not 44.1 kHz.
+- Not confirmed on a device: the direction of nodding in head tracking, the distance check, playback of files that are not 44.1 kHz, dragging speakers on the sphere.
 - Nothing has been validated by measurement. Whether the fit improves localization for a given person is only shown by their own test scores.
 
 ## Dead ends
@@ -77,7 +79,6 @@ The original idea for (3) was to record a known sound with the earbuds' ambient 
 
 ## Planned next
 
-- A sphere in the Listen settings with the listener at its centre, to place each virtual speaker by azimuth and elevation (and distance). `speakerScene` already builds its sources from an angle and distance per speaker; it needs elevation and per-speaker placement passed in, and the choice saved in the profile.
 - Pause, seek and background playback in Listen.
 - The fitted ears in "Compare on a track", which still offers only the two dummy-head sets.
 

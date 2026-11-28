@@ -9,6 +9,13 @@ import java.nio.ByteOrder
 
 /** Decodes an audio file into left and right channels and adds a light room echo. */
 class MusicFeed(context: Context, uri: String, roomGain: Float) : Feed {
+  /** Level of the room's diffuse echo. May change while playing. */
+  var roomGain: Float
+    get() = echo.gain
+    set(value) {
+      echo.gain = value
+    }
+
   override val channels = 2
   val sampleRate: Int
   val durationSeconds: Double
@@ -105,7 +112,7 @@ class MusicFeed(context: Context, uri: String, roomGain: Float) : Feed {
  * A small diffuse echo: four feedback delays per ear, of different lengths on each side so the
  * two ears hear unrelated echoes, with the highs fading first.
  */
-private class Reverb(sampleRate: Int, private val gain: Float) {
+private class Reverb(sampleRate: Int, @Volatile var gain: Float) {
   private class Comb(size: Int, private val feedback: Float) {
     private val line = FloatArray(size)
     private var position = 0

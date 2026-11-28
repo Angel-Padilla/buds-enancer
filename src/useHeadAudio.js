@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { impulseTable, makeSpatialScene, placedGain, speakerScene } from './spatialAudio';
@@ -19,6 +19,7 @@ const flatSources = (sources) => sources.flatMap(
 export function useHeadAudio() {
   const [tracker, setTracker] = useState({ state: native ? 'none' : 'unavailable', yawDegrees: 0 });
   const [playback, setPlayback] = useState(IDLE);
+  const fileRate = useRef(null);
 
   useEffect(() => {
     if (!native) return undefined;
@@ -62,13 +63,21 @@ export function useHeadAudio() {
   }, []);
 
   // Plays an audio file once through two virtual speakers in front of the listener.
-  const playFile = useCallback((uri, model, distance) => {
+  const playFile = useCallback((uri, model, layout) => {
     const { sampleRate } = native.fileInfo(uri);
-    const { sources, table, gain, roomGain } = speakerScene(model, sampleRate, distance);
+    const { sources, table, gain, roomGain } = speakerScene(model, sampleRate, layout);
     native.playFile(uri, gain, roomGain, flatSources(sources), table.left, table.right);
+    fileRate.current = sampleRate;
+  }, []);
+
+  // Moves the speakers of the file that is playing, without restarting it.
+  const moveSpeakers = useCallback((model, layout) => {
+    if (fileRate.current === null) return;
+    const { sources, roomGain } = speakerScene(model, fileRate.current, layout);
+    native.moveSources(flatSources(sources), roomGain);
   }, []);
 
   const stop = useCallback(() => native?.stop(), []);
 
-  return { tracker, playback, recenter, readDirection, play, playFile, stop };
+  return { tracker, playback, recenter, readDirection, play, playFile, moveSpeakers, stop };
 }

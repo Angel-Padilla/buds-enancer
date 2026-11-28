@@ -4,6 +4,7 @@ import { validEarChecks } from './earCheck';
 import { validListeningSettings } from './listeningSettings';
 import { validSpatialScores } from './spatialCheck';
 import { validSpatialFit } from './spatialFit';
+import { validSpeakers } from './speakerLayout';
 
 // Version 1 stored raw matches against 1 kHz. Version 2 stores the deviation
 // from the typical equal-loudness contour.
@@ -80,6 +81,7 @@ function isSnapshot(snapshot) {
   if (profile.earChecksWithUnsure !== undefined && !validEarChecks(profile.earChecksWithUnsure)) return false;
   if (profile.spatialScores !== undefined && !validSpatialScores(profile.spatialScores)) return false;
   if (profile.spatialFit !== undefined && !validSpatialFit(profile.spatialFit)) return false;
+  if (profile.speakers !== undefined && !validSpeakers(profile.speakers)) return false;
   const { selectedFrequencies, results, retestIndex, draft } = profile;
   if (!Array.isArray(selectedFrequencies) || new Set(selectedFrequencies).size !== selectedFrequencies.length
     || !selectedFrequencies.every((frequency) => AVAILABLE_FREQUENCIES.has(frequency))) return false;

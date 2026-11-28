@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { BackHandler, ScrollView, Text, View } from 'react-native';
 import { File } from 'expo-file-system';
 import { DEFAULT_MODEL } from './spatialAudio';
+import { DEFAULT_SPEAKERS, describeSpeaker, moveSpeaker } from './speakerLayout';
+import { SpeakerSphere } from './SpeakerSphere';
 import { fitSummary } from './spatialFit';
 import { Action, styles } from './ui';
 import { headAudioAvailable, useHeadAudio } from './useHeadAudio';
@@ -11,11 +13,13 @@ const DISTANCES = [{ label: 'Near', distance: 0.8 }, { label: 'Medium', distance
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // Plays a music file through two virtual speakers that stay in front of the listener.
-export function Listen({ fit, correcting, onBack }) {
-  const { tracker, playback, recenter, playFile, stop } = useHeadAudio();
+export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
+  const { tracker, playback, recenter, playFile, moveSpeakers, stop } = useHeadAudio();
   const [track, setTrack] = useState(null);
   const [error, setError] = useState(null);
-  const [distance, setDistance] = useState(1.4);
+  const [layout, setLayout] = useState(speakers ?? DEFAULT_SPEAKERS);
+  const [dragging, setDragging] = useState(false);
+  const model = fit ?? DEFAULT_MODEL;
   const tracked = tracker.state === 'on';
 
   function leave() {
@@ -31,14 +35,25 @@ export function Listen({ fit, correcting, onBack }) {
     return () => listener.remove();
   });
 
-  function start(file, speakerDistance = distance) {
+  function start(file) {
     try {
       recenter();
-      playFile(file.uri, fit ?? DEFAULT_MODEL, speakerDistance);
+      playFile(file.uri, model, layout);
       setError(null);
     } catch {
       setError('This file could not be played. Try an MP3, M4A, FLAC, OGG or WAV file.');
     }
+  }
+
+  // Applies a new layout to the sound at once. It is saved when a drag ends or a button is used.
+  function arrange(next, save) {
+    setLayout(next);
+    try {
+      if (playback.playing) moveSpeakers(model, next);
+    } catch {
+      setError('The speakers could not be moved.');
+    }
+    if (save) onSaveSpeakers(next);
   }
 
   async function choose() {
@@ -54,7 +69,7 @@ export function Listen({ fit, correcting, onBack }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} scrollEnabled={!dragging}>
       <Text accessibilityRole="header" style={styles.title}>Listen</Text>
       {headAudioAvailable ? (
         <>
@@ -86,15 +101,35 @@ export function Listen({ fit, correcting, onBack }) {
               ? <Action label="Stop" onPress={stop} primary />
               : <Action label="Play from the start" onPress={() => start(track)} primary />)}
             {tracked && <Action label="Put the speakers in front of me" onPress={recenter} />}
+          </View>
+          <View style={styles.panel}>
+            <Text accessibilityRole="header" style={styles.progress}>Speaker positions</Text>
+            <Text style={styles.detail}>
+              You are in the middle, seen from above, facing the top. Drag L and R to where each speaker
+              should be. The ring is ear level: toward the middle is higher, up to straight above, and
+              toward the edge is lower.
+            </Text>
+            <SpeakerSphere
+              layout={layout}
+              onMove={(side, direction, done) => arrange(moveSpeaker(layout, side, direction), done)}
+              onDragging={setDragging}
+            />
+            <Text accessibilityLiveRegion="polite" style={styles.message}>Left · {describeSpeaker(layout.left)}</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.message}>Right · {describeSpeaker(layout.right)}</Text>
+            <Action
+              label={layout.mirrored ? 'Move each speaker separately' : 'Keep the speakers mirrored'}
+              onPress={() => arrange(layout.mirrored ? { ...layout, mirrored: false } : moveSpeaker({ ...layout, mirrored: true }, 'right', layout.right), true)}
+            />
+            <Action label="Back to standard stereo" onPress={() => arrange({ ...DEFAULT_SPEAKERS, distance: layout.distance }, true)} secondary />
             <Text accessibilityRole="header" style={[styles.progress, styles.settingsHeading]}>Speaker distance</Text>
-            <Text style={styles.detail}>Farther speakers sound more of the room, at the same loudness. Changing it restarts the track.</Text>
+            <Text style={styles.detail}>Farther speakers sound more of the room, at the same loudness.</Text>
             <View style={styles.actionRow}>
               {DISTANCES.map((option) => (
                 <Action
                   key={option.label}
                   label={option.label}
-                  onPress={() => { setDistance(option.distance); if (track && playback.playing) start(track, option.distance); }}
-                  primary={distance === option.distance}
+                  onPress={() => arrange({ ...layout, distance: option.distance }, true)}
+                  primary={layout.distance === option.distance}
                   compact
                 />
               ))}

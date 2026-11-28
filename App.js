@@ -123,6 +123,8 @@ function CalibrationFlow({ profile, onSave }) {
     return (
       <Listen
         fit={profile.spatialFit}
+        speakers={profile.speakers}
+        onSaveSpeakers={(speakers) => onSave({ ...profile, speakers })}
         correcting={Boolean(listening.systemEq && correction && systemEqAvailable && !systemEqError)}
         onBack={() => setTool(null)}
       />

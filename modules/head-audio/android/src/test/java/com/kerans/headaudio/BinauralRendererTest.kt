@@ -101,4 +101,16 @@ class BinauralRendererTest {
     assertEquals(1f, result.take(8).sum(), 0.12f)
     assert(BinauralRenderer.resampled(flat, 44_100) === flat)
   }
+
+  @Test
+  fun movedSourcesFadeInOverOneBlock() {
+    val renderer = renderer(4, Source(0, 10f, 0f, 0, 1f, 1), stimulus = FloatArray(8) { 1f })
+    renderer.block(4, 0f)
+    renderer.setSources(listOf(Source(0, 30f, 0f, 0, 1f, 1)))
+    val output = renderer.block(4, 0f)
+    // From direction 2 to direction 6 in four equal steps, then steady.
+    assertEquals(0.003f, output[0], 1e-6f)
+    assertEquals(0.006f, output[6], 1e-6f)
+    assertEquals(0.006f, renderer.block(4, 0f)[0], 1e-6f)
+  }
 }

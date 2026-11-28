@@ -19,7 +19,7 @@ It does three things:
 | Spatial check | Sixteen sounds from four directions with two ear sets; choose where each came from. |
 | Fit spatial sound | 36 sounds placed around, above and below you. You turn and tilt your head to face each one. Picks the best of six measured ear sets, then you choose head size and room by ear. Needs head tracking. |
 | Distance check | Eight pairs of equally loud sounds, one near and one far; choose the nearer. |
-| Listen | Plays a music file through two virtual speakers in a simulated room, using your fit. With head tracking they stay put when you turn, nod or tilt. |
+| Listen | Plays a music file through two virtual speakers in a simulated room, using your fit. The speakers are placed by dragging them on a top view of the sphere around you, and can be moved while the music plays. With head tracking they stay put when you turn, nod or tilt. |
 
 Every test continues to the next sound by itself after each answer and has a pause button.
 
@@ -62,7 +62,6 @@ Also turn on spatial audio with head tracking for the earbuds in the phone's Blu
 
 ## Planned
 
-- A sphere in the Listen settings, with the listener at the centre, on which the virtual speakers can be dragged to any position.
 - Pause, seek and background playback in Listen.
 - Using the fitted ears in "Compare on a track".
 

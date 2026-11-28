@@ -12,6 +12,7 @@ class HeadAudioModule : Module() {
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
   private var player: SpatialPlayer? = null
   private var durationSeconds = 0.0
+  private var music: MusicFeed? = null
 
   override fun definition() = ModuleDefinition {
     Name("HeadAudio")
@@ -55,9 +56,18 @@ class HeadAudioModule : Module() {
       stopPlayer()
       val feed = MusicFeed(context, uri, roomGain.toFloat())
       durationSeconds = feed.durationSeconds
+      music = feed
       val left = BinauralRenderer.resampled(impulseLeft.toFloats(), feed.sampleRate)
       val right = BinauralRenderer.resampled(impulseRight.toFloats(), feed.sampleRate)
-      player = SpatialPlayer(feed.sampleRate, renderer(feed, sources, left, right, gain), feed::release)
+      // Leave room for speakers to be moved farther away while playing.
+      val reserve = (feed.sampleRate * LONGEST_REFLECTION_SECONDS).toInt()
+      player = SpatialPlayer(feed.sampleRate, renderer(feed, sources, left, right, gain, reserve), feed::release)
+    }
+
+    // Moves the sources of the file that is playing, and sets the level of its room echo.
+    Function("moveSources") { sources: List<Double>, roomGain: Double ->
+      player?.move(sources.toSources())
+      music?.roomGain = roomGain.toFloat()
     }
 
     Function("playback") {
@@ -81,18 +91,22 @@ class HeadAudioModule : Module() {
     }
   }
 
-  private fun renderer(feed: Feed, sources: List<Double>, impulseLeft: FloatArray, impulseRight: FloatArray, gain: Double) =
-    BinauralRenderer(
-      feed,
-      sources.chunked(6).map { (channel, azimuth, elevation, delay, sourceGain, taps) ->
-        Source(channel.toInt(), azimuth.toFloat(), elevation.toFloat(), delay.toInt(), sourceGain.toFloat(), taps.toInt())
-      },
-      impulseLeft, impulseRight, gain.toFloat(), SpatialPlayer.BLOCK_FRAMES,
-    )
+  private fun renderer(
+    feed: Feed, sources: List<Double>, impulseLeft: FloatArray, impulseRight: FloatArray, gain: Double, reserveDelay: Int = 0,
+  ) = BinauralRenderer(feed, sources.toSources(), impulseLeft, impulseRight, gain.toFloat(), SpatialPlayer.BLOCK_FRAMES, reserveDelay)
+
+  private fun List<Double>.toSources() = chunked(6).map { (channel, azimuth, elevation, delay, sourceGain, taps) ->
+    Source(channel.toInt(), azimuth.toFloat(), elevation.toFloat(), delay.toInt(), sourceGain.toFloat(), taps.toInt())
+  }
 
   private fun stopPlayer() {
     player?.stop()
     player = null
+    music = null
+  }
+
+  private companion object {
+    const val LONGEST_REFLECTION_SECONDS = 0.05
   }
 
   private fun Float32Array.toFloats() = FloatArray(length).also {

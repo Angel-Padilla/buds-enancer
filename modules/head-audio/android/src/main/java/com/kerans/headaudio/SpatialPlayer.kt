@@ -65,6 +65,9 @@ class SpatialPlayer(private val sampleRate: Int, private val renderer: BinauralR
     }
   }
 
+  /** Moves the sources while playing. */
+  fun move(sources: List<Source>) = renderer.setSources(sources)
+
   fun stop() {
     running = false
     track.pause()

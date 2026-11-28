@@ -30,18 +30,29 @@ interface Feed {
  */
 class BinauralRenderer(
   private val feed: Feed,
-  private val sources: List<Source>,
+  sources: List<Source>,
   private val impulseLeft: FloatArray,
   private val impulseRight: FloatArray,
   private val gain: Float,
   private val blockFrames: Int,
+  // The longest delay a source may be given later with [setSources].
+  reserveDelay: Int = 0,
 ) {
   private val taps = impulseLeft.size / (RINGS * AZIMUTHS)
+  private val longestDelay = maxOf(sources.maxOf { it.delay }, reserveDelay)
   // Past input each filter looks back over, kept in front of the block being rendered.
-  private val history = sources.maxOf { it.delay } + taps
+  private val history = longestDelay + taps
   private val inputs = Array(feed.channels) { FloatArray(history + blockFrames) }
   private val bed = FloatArray(blockFrames * 2)
-  private val filters = sources.map { Filter(it) }
+  private var filters = sources.map { Filter(it) }
+  @Volatile private var arriving: List<Source>? = null
+
+  /** Moves the sources to new places. The change is faded in over the next block. */
+  fun setSources(sources: List<Source>) {
+    arriving = sources.map {
+      Source(it.channel, it.azimuthDegrees, it.elevationDegrees, it.delay.coerceAtMost(longestDelay), it.gain, it.taps.coerceAtMost(taps))
+    }
+  }
 
   /**
    * Writes one block of interleaved stereo. [head] is the head's rotation since the sound was
@@ -51,40 +62,29 @@ class BinauralRenderer(
   fun render(output: FloatArray, head: FloatArray): Boolean {
     for (input in inputs) System.arraycopy(input, blockFrames, input, 0, history)
     val more = feed.read(inputs, history, bed, blockFrames)
+    // Sources that were just moved replace the old ones, which fade out across this block.
+    var leaving = emptyList<Filter>()
+    arriving?.let { moved ->
+      arriving = null
+      leaving = filters
+      leaving.forEach { it.moved = false }
+      filters = moved.map { Filter(it) }
+    }
     filters.forEach { it.aim(head) }
     for (frame in 0 until blockFrames) {
       val fade = (frame + 1f) / blockFrames
+      val incoming = if (leaving.isEmpty()) 1f else fade
       var left = bed[2 * frame]
       var right = bed[2 * frame + 1]
       for (filter in filters) {
-        val input = inputs[filter.source.channel]
-        val newest = history + frame - filter.source.delay
-        val count = filter.source.taps
-        val filterLeft = filter.left
-        val filterRight = filter.right
-        var toLeft = 0f
-        var toRight = 0f
-        for (tap in 0 until count) {
-          val sample = input[newest - tap]
-          toLeft += filterLeft[tap] * sample
-          toRight += filterRight[tap] * sample
-        }
-        if (filter.moved) {
-          // Fade from the previous direction's filter across the block to avoid clicks.
-          val previousLeft = filter.previousLeft
-          val previousRight = filter.previousRight
-          var fromLeft = 0f
-          var fromRight = 0f
-          for (tap in 0 until count) {
-            val sample = input[newest - tap]
-            fromLeft += previousLeft[tap] * sample
-            fromRight += previousRight[tap] * sample
-          }
-          toLeft = fromLeft + fade * (toLeft - fromLeft)
-          toRight = fromRight + fade * (toRight - fromRight)
-        }
-        left += toLeft
-        right += toRight
+        filter.sample(frame, fade)
+        left += filter.toLeft * incoming
+        right += filter.toRight * incoming
+      }
+      for (filter in leaving) {
+        filter.sample(frame, fade)
+        left += filter.toLeft * (1 - fade)
+        right += filter.toRight * (1 - fade)
       }
       output[2 * frame] = (left * gain).coerceIn(-1f, 1f)
       output[2 * frame + 1] = (right * gain).coerceIn(-1f, 1f)
@@ -98,6 +98,9 @@ class BinauralRenderer(
     var previousLeft = FloatArray(source.taps)
     var previousRight = FloatArray(source.taps)
     var moved = false
+    // This source's share of the frame last passed to [sample].
+    var toLeft = 0f
+    var toRight = 0f
     private var around = Float.NaN
     private var up = 0f
     // Where the source is in the room, as a unit vector (right, forward, up).
@@ -111,6 +114,37 @@ class BinauralRenderer(
       roomX = (cos(rise) * sin(turn)).toFloat()
       roomY = (cos(rise) * cos(turn)).toFloat()
       roomZ = sin(rise).toFloat()
+    }
+
+    fun sample(frame: Int, fade: Float) {
+      val input = inputs[source.channel]
+      val newest = history + frame - source.delay
+      val count = source.taps
+      val filterLeft = left
+      val filterRight = right
+      var sumLeft = 0f
+      var sumRight = 0f
+      for (tap in 0 until count) {
+        val sample = input[newest - tap]
+        sumLeft += filterLeft[tap] * sample
+        sumRight += filterRight[tap] * sample
+      }
+      if (moved) {
+        // Fade from the previous direction's filter across the block to avoid clicks.
+        val fromFilterLeft = previousLeft
+        val fromFilterRight = previousRight
+        var fromLeft = 0f
+        var fromRight = 0f
+        for (tap in 0 until count) {
+          val sample = input[newest - tap]
+          fromLeft += fromFilterLeft[tap] * sample
+          fromRight += fromFilterRight[tap] * sample
+        }
+        sumLeft = fromLeft + fade * (sumLeft - fromLeft)
+        sumRight = fromRight + fade * (sumRight - fromRight)
+      }
+      toLeft = sumLeft
+      toRight = sumRight
     }
 
     fun aim(head: FloatArray) {

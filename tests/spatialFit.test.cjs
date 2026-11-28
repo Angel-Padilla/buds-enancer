@@ -52,3 +52,24 @@ test('the fit keeps the ears the listener points most accurately with', () => {
   assert.equal(fitSummary({ ...state.result, headScale: 1.1 }).includes('head size +10%'), true);
   assert.equal(validSpatialFit({ ...state.result, ears: 'nobody' }), false);
 });
+
+test('speakers are placed on a top view of the sphere and mirrored on request', () => {
+  const { DEFAULT_SPEAKERS, describeSpeaker, fromPad, moveSpeaker, toPad, validSpeakers } = makeLoader()('src/speakerLayout.js');
+  // Ear level is 90/130 of the way out; straight above is the centre; the rim is 40° down.
+  const front = toPad({ azimuth: 0, elevation: 0 }, 130);
+  assert.ok(Math.abs(front.x) < 1e-9 && Math.abs(front.y - -90) < 1e-9);
+  assert.deepEqual(fromPad(90, 0, 130), { azimuth: 90, elevation: 0 });
+  assert.deepEqual(fromPad(0, 0, 130), { azimuth: 0, elevation: 90 });
+  assert.deepEqual(fromPad(-500, 0, 130), { azimuth: 270, elevation: -40 });
+  const back = toPad({ azimuth: 135, elevation: 30 }, 130);
+  assert.deepEqual(fromPad(back.x, back.y, 130), { azimuth: 135, elevation: 30 });
+
+  const moved = moveSpeaker(DEFAULT_SPEAKERS, 'left', { azimuth: 300, elevation: 20 });
+  assert.deepEqual(moved.right, { azimuth: 60, elevation: 20 });
+  const apart = moveSpeaker({ ...DEFAULT_SPEAKERS, mirrored: false }, 'left', { azimuth: 300, elevation: 20 });
+  assert.deepEqual(apart.right, DEFAULT_SPEAKERS.right);
+  assert.equal(describeSpeaker(moved.left), '60° left, 20° up');
+  assert.equal(describeSpeaker({ azimuth: 0, elevation: -10 }), 'straight ahead, 10° down');
+  assert.equal(validSpeakers(moved), true);
+  assert.equal(validSpeakers({ ...moved, distance: 9 }), false);
+});
