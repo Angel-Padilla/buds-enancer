@@ -32,15 +32,29 @@ export function fromPad(x, y, radius) {
   };
 }
 
+// Half the angle between the two speakers of a phone held at arm's length.
+const PHONE_HALF_WIDTH = 10;
+
+// The phone's two speakers, either side of the direction the phone is in.
+function phonePair({ azimuth, elevation }) {
+  return {
+    left: { azimuth: (azimuth + 360 - PHONE_HALF_WIDTH) % 360, elevation },
+    right: { azimuth: (azimuth + PHONE_HALF_WIDTH) % 360, elevation },
+  };
+}
+
 // A layout with one speaker moved. When mirrored, the other one follows on the opposite side.
+// Speakers that stand for the phone move as a pair: the other one keeps its place beside
+// the one that was moved.
 export function moveSpeaker(layout, side, direction) {
+  if (layout.atPhone) {
+    const centre = direction.azimuth + (side === 'left' ? PHONE_HALF_WIDTH : -PHONE_HALF_WIDTH);
+    return { ...layout, ...phonePair({ ...direction, azimuth: (centre + 360) % 360 }) };
+  }
   const other = side === 'left' ? 'right' : 'left';
   const mirror = { azimuth: (360 - direction.azimuth) % 360, elevation: direction.elevation };
   return { ...layout, [side]: direction, [other]: layout.mirrored ? mirror : layout[other] };
 }
-
-// Half the angle between the two speakers of a phone held at arm's length.
-const PHONE_HALF_WIDTH = 10;
 
 // Both speakers where the phone is, for a listener who is looking at it: straight ahead, as
 // far above or below ear level as the nose points, and as close as the room model allows.
@@ -48,8 +62,7 @@ const PHONE_HALF_WIDTH = 10;
 export function speakersAtPhone(noseElevation) {
   const elevation = Math.min(HIGHEST, Math.max(LOWEST, Math.round(noseElevation / SNAP) * SNAP));
   return {
-    left: { azimuth: 360 - PHONE_HALF_WIDTH, elevation },
-    right: { azimuth: PHONE_HALF_WIDTH, elevation },
+    ...phonePair({ azimuth: 0, elevation }),
     distance: DISTANCE_RANGE[0],
     mirrored: true,
     atPhone: true,

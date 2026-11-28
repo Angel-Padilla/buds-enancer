@@ -10,6 +10,9 @@ import { headAudioAvailable, useHeadAudio } from './useHeadAudio';
 
 const DISTANCES = [{ label: 'In hand', distance: 0.5 }, { label: 'Near', distance: 0.8 }, { label: 'Medium', distance: 1.4 }, { label: 'Far', distance: 2.5 }];
 
+// Where a phone held in front of the chest is, in degrees above ear level.
+const HAND_ELEVATION = -30;
+
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // Plays a music file through two virtual speakers that stay in front of the listener.
@@ -38,7 +41,7 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   function start(file) {
     try {
       recenter();
-      followPhone(Boolean(layout.atPhone));
+      followPhone(tracked && Boolean(layout.atPhone));
       playFile(file.uri, model, layout);
       setError(null);
     } catch {
@@ -49,7 +52,7 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   // Applies a new layout to the sound at once. It is saved when a drag ends or a button is used.
   function arrange(next, save) {
     setLayout(next);
-    followPhone(Boolean(next.atPhone));
+    followPhone(tracked && Boolean(next.atPhone));
     try {
       if (playback.playing) moveSpeakers(model, next);
     } catch {
@@ -63,6 +66,11 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   function placeAtPhone() {
     recenter();
     arrange(speakersAtPhone(readDirection().elevation), true);
+  }
+
+  // Without looking: the phone starts in front and a little down, to be dragged into place.
+  function placeByHand() {
+    arrange(speakersAtPhone(HAND_ELEVATION), true);
   }
 
   async function choose() {
@@ -111,18 +119,21 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
               : <Action label="Play from the start" onPress={() => start(track)} primary />)}
             {tracked && <Action label="Put the speakers in front of me" onPress={recenter} />}
             {tracked && <Action label="Look at your phone, then tap: sound from the phone" onPress={placeAtPhone} />}
+            {!layout.atPhone && <Action label="Place the phone by hand" onPress={placeByHand} />}
             {layout.atPhone && (
               <Text style={styles.detail}>
-                The sound is placed at your phone and turns with it. The earbuds cannot measure where
-                the phone is, so tap again after moving it, and set how far it is under Speaker distance.
+                The sound is placed at your phone{tracked ? ' and turns with it' : ''}. The earbuds cannot
+                measure where the phone is: drag it below to where the phone is, and set how far it is
+                under Speaker distance.
               </Text>
             )}
           </View>
           <View style={styles.panel}>
             <Text accessibilityRole="header" style={styles.progress}>Speaker positions</Text>
             <Text style={styles.detail}>
-              You are in the middle, seen from above, facing the top. Drag L and R to where each speaker
-              should be. The ring is ear level: toward the middle is higher, up to straight above, and
+              You are in the middle, seen from above, facing the top. {layout.atPhone
+                ? 'Drag L or R to where the phone is: both move together.'
+                : 'Drag L and R to where each speaker should be.'} The ring is ear level: toward the middle is higher, up to straight above, and
               toward the edge is lower.
             </Text>
             <SpeakerSphere
@@ -132,10 +143,12 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
             />
             <Text accessibilityLiveRegion="polite" style={styles.message}>Left · {describeSpeaker(layout.left)}</Text>
             <Text accessibilityLiveRegion="polite" style={styles.message}>Right · {describeSpeaker(layout.right)}</Text>
-            <Action
-              label={layout.mirrored ? 'Move each speaker separately' : 'Keep the speakers mirrored'}
-              onPress={() => arrange(layout.mirrored ? { ...layout, mirrored: false } : moveSpeaker({ ...layout, mirrored: true }, 'right', layout.right), true)}
-            />
+            {!layout.atPhone && (
+              <Action
+                label={layout.mirrored ? 'Move each speaker separately' : 'Keep the speakers mirrored'}
+                onPress={() => arrange(layout.mirrored ? { ...layout, mirrored: false } : moveSpeaker({ ...layout, mirrored: true }, 'right', layout.right), true)}
+              />
+            )}
             <Action label="Back to standard stereo" onPress={() => arrange({ ...DEFAULT_SPEAKERS, distance: layout.distance }, true)} secondary />
             <Text accessibilityRole="header" style={[styles.progress, styles.settingsHeading]}>Speaker distance</Text>
             <Text style={styles.detail}>Farther speakers sound more of the room, at the same loudness.</Text>
