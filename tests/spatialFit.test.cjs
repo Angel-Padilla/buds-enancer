@@ -73,3 +73,15 @@ test('speakers are placed on a top view of the sphere and mirrored on request', 
   assert.equal(validSpeakers(moved), true);
   assert.equal(validSpeakers({ ...moved, distance: 9 }), false);
 });
+
+test('speakers placed at the phone sit straight ahead where the nose points', () => {
+  const { speakersAtPhone, validSpeakers } = makeLoader()('src/speakerLayout.js');
+  const placed = speakersAtPhone(-23.4);
+  assert.deepEqual(placed.left, { azimuth: 350, elevation: -25 });
+  assert.deepEqual(placed.right, { azimuth: 10, elevation: -25 });
+  assert.equal(placed.atPhone, true);
+  assert.equal(validSpeakers(placed), true);
+  // Looking further down than the ear data reaches stops at its lowest ring.
+  assert.equal(speakersAtPhone(-70).left.elevation, -40);
+  assert.equal(validSpeakers({ ...placed, atPhone: 'yes' }), false);
+});

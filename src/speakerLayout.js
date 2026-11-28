@@ -39,6 +39,23 @@ export function moveSpeaker(layout, side, direction) {
   return { ...layout, [side]: direction, [other]: layout.mirrored ? mirror : layout[other] };
 }
 
+// Half the angle between the two speakers of a phone held at arm's length.
+const PHONE_HALF_WIDTH = 10;
+
+// Both speakers where the phone is, for a listener who is looking at it: straight ahead, as
+// far above or below ear level as the nose points, and as close as the room model allows.
+// The earbuds cannot measure the phone's distance, so it starts near and can be changed.
+export function speakersAtPhone(noseElevation) {
+  const elevation = Math.min(HIGHEST, Math.max(LOWEST, Math.round(noseElevation / SNAP) * SNAP));
+  return {
+    left: { azimuth: 360 - PHONE_HALF_WIDTH, elevation },
+    right: { azimuth: PHONE_HALF_WIDTH, elevation },
+    distance: DISTANCE_RANGE[0],
+    mirrored: true,
+    atPhone: true,
+  };
+}
+
 export function describeSpeaker({ azimuth, elevation }) {
   const side = azimuth === 0 ? 'straight ahead' : azimuth === 180 ? 'straight behind'
     : azimuth < 180 ? `${azimuth}° right` : `${360 - azimuth}° left`;
@@ -50,5 +67,6 @@ export function validSpeakers(layout) {
   const direction = (speaker) => Boolean(speaker) && Number.isFinite(speaker.azimuth) && speaker.azimuth >= 0 && speaker.azimuth < 360
     && Number.isFinite(speaker.elevation) && speaker.elevation >= LOWEST && speaker.elevation <= HIGHEST;
   return Boolean(layout) && direction(layout.left) && direction(layout.right) && typeof layout.mirrored === 'boolean'
+    && (layout.atPhone === undefined || typeof layout.atPhone === 'boolean')
     && Number.isFinite(layout.distance) && layout.distance >= DISTANCE_RANGE[0] && layout.distance <= DISTANCE_RANGE[1];
 }

@@ -47,6 +47,9 @@ export function useHeadAudio() {
   // Takes where the head points now as straight ahead.
   const recenter = useCallback(() => native?.recenter(), []);
 
+  // Makes the sound turn with the phone instead of staying fixed in the room.
+  const followPhone = useCallback((on) => native?.followPhone(on), []);
+
   // Where the nose points: degrees clockwise since the last recenter and degrees above level.
   const readDirection = useCallback(() => {
     const { yawDegrees, pitchDegrees } = native.tracker();
@@ -79,5 +82,5 @@ export function useHeadAudio() {
 
   const stop = useCallback(() => native?.stop(), []);
 
-  return { tracker, playback, recenter, readDirection, play, playFile, moveSpeakers, stop };
+  return { tracker, playback, recenter, followPhone, readDirection, play, playFile, moveSpeakers, stop };
 }

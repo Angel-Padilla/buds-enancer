@@ -26,12 +26,14 @@ object HeadTracker : SensorEventListener {
   /**
    * The head's rotation since the last [recenter], as a row-major 3x3 matrix from head axes
    * to room axes. Only the turn is taken out: level stays level, so up is always up.
+   * While sounds follow the phone, the room turns with the phone.
    */
   val relativeRotation: FloatArray
     get() {
       val r = rotation
-      val c = cos(referenceYaw).toFloat()
-      val s = sin(referenceYaw).toFloat()
+      val reference = referenceYaw + PhoneTurn.radians
+      val c = cos(reference).toFloat()
+      val s = sin(reference).toFloat()
       return floatArrayOf(
         c * r[0] - s * r[3], c * r[1] - s * r[4], c * r[2] - s * r[5],
         s * r[0] + c * r[3], s * r[1] + c * r[4], s * r[2] + c * r[5],
@@ -50,6 +52,7 @@ object HeadTracker : SensorEventListener {
   fun recenter() {
     val r = rotation
     referenceYaw = atan2(r[1], r[4]).toDouble()
+    PhoneTurn.recenter()
   }
 
   /**

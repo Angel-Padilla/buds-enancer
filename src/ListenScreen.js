@@ -2,19 +2,19 @@ import { useEffect, useState } from 'react';
 import { BackHandler, ScrollView, Text, View } from 'react-native';
 import { File } from 'expo-file-system';
 import { DEFAULT_MODEL } from './spatialAudio';
-import { DEFAULT_SPEAKERS, describeSpeaker, moveSpeaker } from './speakerLayout';
+import { DEFAULT_SPEAKERS, describeSpeaker, moveSpeaker, speakersAtPhone } from './speakerLayout';
 import { SpeakerSphere } from './SpeakerSphere';
 import { fitSummary } from './spatialFit';
 import { Action, styles } from './ui';
 import { headAudioAvailable, useHeadAudio } from './useHeadAudio';
 
-const DISTANCES = [{ label: 'Near', distance: 0.8 }, { label: 'Medium', distance: 1.4 }, { label: 'Far', distance: 2.5 }];
+const DISTANCES = [{ label: 'In hand', distance: 0.5 }, { label: 'Near', distance: 0.8 }, { label: 'Medium', distance: 1.4 }, { label: 'Far', distance: 2.5 }];
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // Plays a music file through two virtual speakers that stay in front of the listener.
 export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
-  const { tracker, playback, recenter, playFile, moveSpeakers, stop } = useHeadAudio();
+  const { tracker, playback, recenter, followPhone, readDirection, playFile, moveSpeakers, stop } = useHeadAudio();
   const [track, setTrack] = useState(null);
   const [error, setError] = useState(null);
   const [layout, setLayout] = useState(speakers ?? DEFAULT_SPEAKERS);
@@ -38,6 +38,7 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   function start(file) {
     try {
       recenter();
+      followPhone(Boolean(layout.atPhone));
       playFile(file.uri, model, layout);
       setError(null);
     } catch {
@@ -48,12 +49,20 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   // Applies a new layout to the sound at once. It is saved when a drag ends or a button is used.
   function arrange(next, save) {
     setLayout(next);
+    followPhone(Boolean(next.atPhone));
     try {
       if (playback.playing) moveSpeakers(model, next);
     } catch {
       setError('The speakers could not be moved.');
     }
     if (save) onSaveSpeakers(next);
+  }
+
+  // The listener is looking at the phone: that direction becomes straight ahead, and the
+  // speakers go where the nose points.
+  function placeAtPhone() {
+    recenter();
+    arrange(speakersAtPhone(readDirection().elevation), true);
   }
 
   async function choose() {
@@ -101,6 +110,13 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
               ? <Action label="Stop" onPress={stop} primary />
               : <Action label="Play from the start" onPress={() => start(track)} primary />)}
             {tracked && <Action label="Put the speakers in front of me" onPress={recenter} />}
+            {tracked && <Action label="Look at your phone, then tap: sound from the phone" onPress={placeAtPhone} />}
+            {layout.atPhone && (
+              <Text style={styles.detail}>
+                The sound is placed at your phone and turns with it. The earbuds cannot measure where
+                the phone is, so tap again after moving it, and set how far it is under Speaker distance.
+              </Text>
+            )}
           </View>
           <View style={styles.panel}>
             <Text accessibilityRole="header" style={styles.progress}>Speaker positions</Text>

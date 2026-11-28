@@ -30,6 +30,9 @@ class HeadAudioModule : Module() {
     // Takes the current head direction as straight ahead.
     Function("recenter") { HeadTracker.recenter() }
 
+    // Makes placed sounds turn with the phone, for speakers that stand for the phone itself.
+    Function("followPhone") { on: Boolean -> PhoneTurn.follow(context, on) }
+
     // Loops a test sound with its sources fixed in the room.
     // Each source is six numbers: input channel, azimuth, elevation, delay, gain and taps.
     Function("play") {
@@ -83,11 +86,13 @@ class HeadAudioModule : Module() {
     Function("close") {
       stopPlayer()
       HeadTracker.close(context)
+      PhoneTurn.follow(context, false)
     }
 
     OnDestroy {
       stopPlayer()
       HeadTracker.close(context)
+      PhoneTurn.follow(context, false)
     }
   }
 

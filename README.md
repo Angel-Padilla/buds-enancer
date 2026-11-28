@@ -19,7 +19,7 @@ It does three things:
 | Spatial check | Sixteen sounds from four directions with two ear sets; choose where each came from. |
 | Fit spatial sound | 36 sounds placed around, above and below you. You turn and tilt your head to face each one. Picks the best of six measured ear sets, then you choose head size and room by ear. Needs head tracking. |
 | Distance check | Eight pairs of equally loud sounds, one near and one far; choose the nearer. |
-| Listen | Plays a music file through two virtual speakers in a simulated room, using your fit. The speakers are placed by dragging them on a top view of the sphere around you, and can be moved while the music plays. With head tracking they stay put when you turn, nod or tilt. |
+| Listen | Plays a music file through two virtual speakers in a simulated room, using your fit. The speakers are placed by dragging them on a top view of the sphere around you, and can be moved while the music plays. With head tracking they stay put when you turn, nod or tilt. Looking at the phone and tapping puts the sound at the phone, where it then turns with the phone. |
 
 Every test continues to the next sound by itself after each answer and has a pause button.
 
@@ -55,6 +55,7 @@ Also turn on spatial audio with head tracking for the earbuds in the phone's Blu
 ## Limits
 
 - **Other apps' audio.** The per-ear correction can apply to every app. Virtual speakers and head tracking only work for files played in Listen; Android does not let one app reprocess another app's audio.
+- **The phone's place is not measured.** The earbuds have no way to find the phone. Sound from the phone is placed where you are looking when you tap, at a distance you choose; tap again after moving the phone.
 - **Listen is basic.** Play and stop, no pause or seek, and playback stops when the app is left.
 - **Height.** It depends more than anything else on your own ear shape, so it is the weakest of the three dimensions with someone else's ears.
 - **Earbud microphones.** The original idea of measuring your ears with the earbuds' ambient microphones is not possible: over Bluetooth the phone only gets one processed mono voice stream, and Sony publishes no API for the microphones.
