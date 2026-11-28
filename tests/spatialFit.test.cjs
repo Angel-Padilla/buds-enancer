@@ -1,0 +1,54 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { makeLoader } = require('./load.cjs');
+
+const {
+  answerFit, fitSummary, FIT_TRIALS, HEAD_SIZES, isFrontBackMixUp, startFit, trialError, validSpatialFit,
+} = makeLoader()('src/spatialFit.js');
+
+// A repeatable stand-in for Math.random.
+function seeded(seed) {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+const facing = (azimuth, elevation = 0) => ({ azimuth, elevation });
+
+test('errors are angles between directions and mix-ups are told apart from side errors', () => {
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} vs ${expected}`);
+  close(trialError({ angle: 330, response: facing(-20) }), 10);
+  close(trialError({ angle: 150, response: facing(-170) }), 40);
+  close(trialError({ angle: 30, elevation: 30, response: facing(30, 10) }), 20);
+  // Near the top, a large difference in azimuth is a small angle.
+  assert.ok(trialError({ angle: 0, elevation: 80, response: facing(90, 80) }) < 15);
+  assert.equal(trialError({ angle: 30, response: null }), 90);
+  assert.equal(isFrontBackMixUp({ angle: 150, response: facing(35) }), true);
+  assert.equal(isFrontBackMixUp({ angle: 30, response: facing(140, 20) }), true);
+  assert.equal(isFrontBackMixUp({ angle: 30, response: facing(70) }), false);
+  // Behind instead of in front, but also on the wrong side: not a simple mix-up.
+  assert.equal(isFrontBackMixUp({ angle: 60, response: facing(-150) }), false);
+});
+
+test('the fit keeps the ears the listener points most accurately with', () => {
+  const random = seeded(3);
+  let state = startFit(random);
+  assert.equal(state.queue.length, 24);
+  let count = 0;
+  while (!state.result) {
+    const { ears, angle, elevation } = state.queue[0];
+    assert.ok([-20, 0, 30].includes(elevation));
+    // This listener ends up facing away from the sound with every ear set but pp15.
+    state = answerFit(state, ears === 'pp15' ? facing(angle, elevation + 4) : facing(angle + 180, 0), random);
+    count++;
+  }
+  assert.equal(count, FIT_TRIALS);
+  assert.equal(count, 36);
+  assert.deepEqual(state.result, { ears: 'pp15', headScale: 1, roomDb: 0, errorDegrees: 4, mixUps: 0, trials: 8 });
+  assert.equal(validSpatialFit({ ...state.result, headScale: HEAD_SIZES[3].scale, roomDb: 5 }), true);
+  assert.equal(fitSummary(state.result), 'Ears D · head size unchanged · off by 4° on average · 0 of 8 front/back mix-ups');
+  assert.equal(fitSummary({ ...state.result, headScale: 1.1 }).includes('head size +10%'), true);
+  assert.equal(validSpatialFit({ ...state.result, ears: 'nobody' }), false);
+});
