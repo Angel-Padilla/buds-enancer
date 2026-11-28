@@ -91,3 +91,19 @@ test('speakers placed at the phone sit straight ahead where the nose points', ()
   assert.deepEqual(moveSpeaker(dragged, 'right', dragged.right), dragged);
   assert.equal(dragged.atPhone, true);
 });
+
+test('signal readings are summed up and judged for whether places can be told apart', () => {
+  const { separation, signalReport, summarize } = makeLoader()('src/signalTest.js');
+  assert.equal(summarize([]), null);
+  assert.deepEqual(summarize([-50, -54]), { count: 2, mean: -52, spread: 2 });
+  const steady = (mean) => summarize([mean - 1, mean + 1, mean - 1, mean + 1, mean]);
+  assert.equal(separation([steady(-45), steady(-55), null]), 'incomplete');
+  assert.equal(separation([steady(-45), steady(-55), summarize([-70, -70])]), 'incomplete');
+  assert.equal(separation([steady(-45), steady(-55), steady(-70)]), 'clear');
+  // A farther place that is not weaker by more than the readings vary cannot be told apart.
+  assert.equal(separation([steady(-45), steady(-46), steady(-70)]), 'overlap');
+  assert.equal(separation([steady(-55), steady(-45), steady(-70)]), 'overlap');
+  const report = signalReport('WF-1000XM6', 'connected', { hand: { link: [-50, -54], scan: [] } });
+  assert.match(report, /In my hand\n  link: -52\.0 dBm, varies ±2\.0 \(2 readings\)\n  scan: no readings/);
+  assert.match(report, /Across the room\n  not recorded/);
+});

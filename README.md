@@ -19,7 +19,7 @@ It does three things:
 | Spatial check | Sixteen sounds from four directions with two ear sets; choose where each came from. |
 | Fit spatial sound | 36 sounds placed around, above and below you. You turn and tilt your head to face each one. Picks the best of six measured ear sets, then you choose head size and room by ear. Needs head tracking. |
 | Distance check | Eight pairs of equally loud sounds, one near and one far; choose the nearer. |
-| Listen | Plays a music file through two virtual speakers in a simulated room, using your fit. The speakers are placed by dragging them on a top view of the sphere around you, and can be moved while the music plays. With head tracking they stay put when you turn, nod or tilt. Looking at the phone and tapping puts the sound at the phone, where it then turns with the phone. |
+| Listen | Plays a music file through two virtual speakers in a simulated room, using your fit. The speakers are placed by dragging them on a top view of the sphere around you, and can be moved while the music plays. With head tracking they stay put when you turn, nod or tilt. Looking at the phone and tapping puts the sound at the phone, where it then turns with the phone and gets quieter the farther away it is set. A signal test shows how strongly the phone receives the earbuds. |
 
 Every test continues to the next sound by itself after each answer and has a pause button.
 

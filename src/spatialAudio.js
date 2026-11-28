@@ -352,13 +352,17 @@ export function speakerScene(model, sampleRate, layout) {
   // The player resamples the table to the file's rate. Filter lengths are counted at that rate.
   const taps = Math.ceil(table.taps * sampleRate / ears.sampleRate);
   const room = 10 ** (fitted.roomDb / 20);
+  // A speaker that stands for the phone gets quieter with distance, as a real one would: full
+  // level in the hand, half for every doubling. The echo is counted against the direct sound,
+  // so it gets the same factor and the room itself stays as loud wherever the phone is.
+  const level = layout.atPhone ? DISTANCE_RANGE[0] / distance : 1;
   const sources = [layout.left, layout.right].flatMap(({ azimuth, elevation }, channel) => {
     const [direct, ...reflections] = roomSources({ angle: azimuth, elevation, distance }, sampleRate, room);
     const strongest = reflections.sort((a, b) => b.gain - a.gain).slice(0, SPEAKER_REFLECTIONS);
     return [{ ...direct, taps }, ...strongest.map((source) => ({ ...source, taps: Math.min(taps, SPEAKER_REFLECTION_TAPS) }))]
-      .map((source) => ({ ...source, gain: source.gain / direct.gain, channel }));
+      .map((source) => ({ ...source, gain: level * source.gain / direct.gain, channel }));
   });
-  return { sources, table, gain: SPEAKER_GAIN, roomGain: room * 10 ** (SPEAKER_ECHO_DB / 20) * distance / REFERENCE_DISTANCE };
+  return { sources, table, gain: SPEAKER_GAIN, roomGain: level * room * 10 ** (SPEAKER_ECHO_DB / 20) * distance / REFERENCE_DISTANCE };
 }
 
 export function renderVirtualSpeakers(left, right, sampleRate, profile) {

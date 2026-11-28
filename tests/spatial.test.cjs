@@ -160,6 +160,11 @@ test('music plays from two speakers in front, each on its own channel, at the fi
   const far = speakerScene('A', 44_100, { ...DEFAULT_SPEAKERS, distance: 2.5 });
   assert.equal(far.sources[0].gain, 1);
   assert.ok(far.roomGain > speakerScene('A', 44_100, DEFAULT_SPEAKERS).roomGain);
+  // Speakers that stand for the phone get quieter with distance, and the room does not.
+  const phone = (distance) => speakerScene('A', 44_100, { ...DEFAULT_SPEAKERS, atPhone: true, distance });
+  assert.equal(phone(0.5).sources[0].gain, 1);
+  assert.ok(Math.abs(phone(1).sources[0].gain - 0.5) < 1e-9);
+  assert.ok(Math.abs(phone(2).roomGain - phone(0.5).roomGain) < 1e-12);
   // A speaker placed overhead keeps its height and its reflections.
   const raised = speakerScene('A', 44_100, { ...DEFAULT_SPEAKERS, left: { azimuth: 300, elevation: 45 } });
   assert.deepEqual([raised.sources[0].azimuth, raised.sources[0].elevation], [300, 45]);

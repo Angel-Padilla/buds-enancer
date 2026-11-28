@@ -3,6 +3,7 @@ import { BackHandler, ScrollView, Text, View } from 'react-native';
 import { File } from 'expo-file-system';
 import { DEFAULT_MODEL } from './spatialAudio';
 import { DEFAULT_SPEAKERS, describeSpeaker, moveSpeaker, speakersAtPhone } from './speakerLayout';
+import { SignalTest } from './SignalTestScreen';
 import { SpeakerSphere } from './SpeakerSphere';
 import { fitSummary } from './spatialFit';
 import { Action, styles } from './ui';
@@ -22,6 +23,7 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   const [error, setError] = useState(null);
   const [layout, setLayout] = useState(speakers ?? DEFAULT_SPEAKERS);
   const [dragging, setDragging] = useState(false);
+  const [testingSignal, setTestingSignal] = useState(false);
   const model = fit ?? DEFAULT_MODEL;
   const tracked = tracker.state === 'on';
 
@@ -31,6 +33,8 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
   }
 
   useEffect(() => {
+    // The signal test handles the back button itself while it is open.
+    if (testingSignal) return undefined;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       leave();
       return true;
@@ -84,6 +88,9 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
       setError('The file could not be opened.');
     }
   }
+
+  // Music keeps playing behind the test, so the readings are taken as they would be in use.
+  if (testingSignal) return <SignalTest onBack={() => setTestingSignal(false)} />;
 
   return (
     <ScrollView contentContainerStyle={styles.content} scrollEnabled={!dragging}>
@@ -151,7 +158,11 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
             )}
             <Action label="Back to standard stereo" onPress={() => arrange({ ...DEFAULT_SPEAKERS, distance: layout.distance }, true)} secondary />
             <Text accessibilityRole="header" style={[styles.progress, styles.settingsHeading]}>Speaker distance</Text>
-            <Text style={styles.detail}>Farther speakers sound more of the room, at the same loudness.</Text>
+            <Text style={styles.detail}>
+              {layout.atPhone
+                ? 'A phone farther away sounds quieter and more of the room.'
+                : 'Farther speakers sound more of the room, at the same loudness.'}
+            </Text>
             <View style={styles.actionRow}>
               {DISTANCES.map((option) => (
                 <Action
@@ -169,6 +180,7 @@ export function Listen({ fit, speakers, onSaveSpeakers, correcting, onBack }) {
               ? 'Head tracking on. Playback stops when you leave the app.'
               : 'Head tracking off. Playback stops when you leave the app.'}
           </Text>
+          <Action label="Test the earbuds’ signal strength" onPress={() => setTestingSignal(true)} secondary />
         </>
       ) : (
         <Text style={styles.detail}>Not available in Expo Go. Install the app with “npm run android:build”.</Text>

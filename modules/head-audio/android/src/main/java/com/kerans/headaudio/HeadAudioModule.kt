@@ -33,6 +33,11 @@ class HeadAudioModule : Module() {
     // Makes placed sounds turn with the phone, for speakers that stand for the phone itself.
     Function("followPhone") { on: Boolean -> PhoneTurn.follow(context, on) }
 
+    // The signal test: how strongly the phone receives the earbuds.
+    Function("startSignal") { BudsSignal.start(context) }
+    Function("signal") { BudsSignal.read() }
+    Function("stopSignal") { BudsSignal.stop() }
+
     // Loops a test sound with its sources fixed in the room.
     // Each source is six numbers: input channel, azimuth, elevation, delay, gain and taps.
     Function("play") {
@@ -90,6 +95,7 @@ class HeadAudioModule : Module() {
     }
 
     OnDestroy {
+      BudsSignal.stop()
       stopPlayer()
       HeadTracker.close(context)
       PhoneTurn.follow(context, false)
