@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, PermissionsAndroid, Platform, ScrollView, Share, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
-import { describeSummary, METHODS, methodSeparation, RECORD_SECONDS, signalReport, SPOTS, summarize } from './signalTest';
+import { describeSummary, METHODS, methodSeparation, RECORD_SECONDS, signalReport, WAIT_SECONDS, SPOTS, summarize } from './signalTest';
 import { Action, styles } from './ui';
 
 const native = requireOptionalNativeModule('HeadAudio');
@@ -40,6 +40,7 @@ export function SignalTest({ onBack }) {
   const [refused, setRefused] = useState(false);
   const [recorded, setRecorded] = useState({});
   const [recording, setRecording] = useState(null);
+  const [waiting, setWaiting] = useState(false);
   // The recording in progress: its place, when it ends and the readings so far.
   const run = useRef(null);
   const seen = useRef(NOTHING);
@@ -58,7 +59,10 @@ export function SignalTest({ onBack }) {
         const next = native.signal();
         setSignal(next);
         const current = run.current;
-        if (current) {
+        if (current && Date.now() < current.from) {
+          // Still getting into place: these readings are not kept.
+        } else if (current) {
+          setWaiting(false);
           for (const { key } of METHODS) {
             if (next[`${key}Count`] !== seen.current[key]) current.readings[key].push(next[`${key}Dbm`]);
           }
@@ -87,8 +91,10 @@ export function SignalTest({ onBack }) {
   });
 
   function record(key) {
-    run.current = { key, until: Date.now() + RECORD_SECONDS * 1000, readings: Object.fromEntries(METHODS.map((method) => [method.key, []])) };
+    const from = Date.now() + WAIT_SECONDS * 1000;
+    run.current = { key, from, until: from + RECORD_SECONDS * 1000, readings: Object.fromEntries(METHODS.map((method) => [method.key, []])) };
     setRecording(key);
+    setWaiting(true);
   }
 
   const state = refused ? 'denied' : signal.state;
@@ -98,7 +104,8 @@ export function SignalTest({ onBack }) {
       <Text accessibilityRole="header" style={styles.title}>Signal test</Text>
       <Text style={styles.instructions}>
         Shows how strongly your phone receives the earbuds, in dBm: closer to zero is stronger. Keep
-        the earbuds in your ears and record at each place below. If the three places come out clearly
+        the earbuds in your ears and record at each place below. Recording starts {WAIT_SECONDS} seconds
+        after you tap, to give you time to get into place. If the three places come out clearly
         apart, the app could use this to set how far away the phone sounds.
       </Text>
       <View style={styles.panel}>
@@ -131,7 +138,7 @@ export function SignalTest({ onBack }) {
             </>
           )}
           <Action
-            label={recording === key ? `Recording for ${RECORD_SECONDS} seconds…` : recorded[key] ? 'Record again' : 'Record here'}
+            label={recording === key ? (waiting ? `Starting in ${WAIT_SECONDS} seconds…` : `Recording for ${RECORD_SECONDS} seconds…`) : recorded[key] ? 'Record again' : 'Record here'}
             onPress={() => record(key)}
             disabled={recording !== null || refused}
             primary={!recorded[key]}

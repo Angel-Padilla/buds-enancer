@@ -1,8 +1,8 @@
 // The places the phone is held at during the signal test, nearest first.
 export const SPOTS = [
   { key: 'hand', label: 'In my hand', hint: 'Hold the phone as you would to look at it.' },
-  { key: 'desk', label: 'On the desk', hint: 'Put it down about an arm’s length away.' },
-  { key: 'room', label: 'Across the room', hint: 'Leave it and walk a few steps away.' },
+  { key: 'desk', label: 'On the desk', hint: 'Tap, then put it down about an arm’s length away and sit still.' },
+  { key: 'room', label: 'Across the room', hint: 'Tap, then walk a few steps away and stand still.' },
 ];
 
 // The ways of reading that are tried side by side. The link asks the earbuds directly. The
@@ -16,6 +16,8 @@ export const METHODS = [
 ];
 
 export const RECORD_SECONDS = 8;
+// Time to put the phone down or walk away after tapping, so that getting there is not recorded.
+export const WAIT_SECONDS = 5;
 // Fewer readings than this in one recording say too little about how much they vary.
 const ENOUGH = 5;
 
