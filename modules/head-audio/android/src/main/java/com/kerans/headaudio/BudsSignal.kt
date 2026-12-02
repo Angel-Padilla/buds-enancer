@@ -17,7 +17,11 @@ import android.os.Build
  * anything useful about how far away the phone is. Android has no single supported way to read
  * it for earbuds that are playing music, so two are tried side by side:
  * the "link", a low-energy connection to the earbuds that is asked for its strength, and the
- * "scan", listening for the short announcements the earbuds broadcast.
+ * "scan", listening for the short announcements the earbuds broadcast under their own address
+ * or name. Earbuds often announce under a changing address with no name, so announcements are
+ * also picked out by what they carry: Sony's maker code ("sony"), or the mark of Google's
+ * pairing service, which Find Hub relies on ("pair"). Those can come from other devices
+ * nearby too, so each keeps to the sender heard most often and reports how many it heard.
  *
  * The permission is asked for in JavaScript before [start]; a refusal ends in state "denied".
  */
@@ -31,6 +35,8 @@ object BudsSignal {
   @Volatile private var scanDbm = 0
   @Volatile private var scanCount = 0
   @Volatile private var scanning = false
+  private val sony = Senders()
+  private val pair = Senders()
   @Volatile private var target: BluetoothDevice? = null
   @Volatile private var gatt: BluetoothGatt? = null
   private var triedClassic = false
@@ -82,7 +88,8 @@ object BudsSignal {
       triedClassic = false
       gatt = device.connectGatt(context, false, link, BluetoothDevice.TRANSPORT_LE)
       val scanner = context.getSystemService(BluetoothManager::class.java).adapter.bluetoothLeScanner
-      val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+      // Not only the older, short kind of announcement: newer earbuds may use the long kind.
+      val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).setLegacy(false).build()
       scanner?.startScan(null, settings, scan)
       scanning = scanner != null
     } catch (denied: SecurityException) {
@@ -123,6 +130,9 @@ object BudsSignal {
 
   private val scan = object : ScanCallback() {
     override fun onScanResult(callbackType: Int, result: ScanResult) {
+      val record = result.scanRecord
+      if (record?.getManufacturerSpecificData(SONY) != null) sony.heard(result.device.address, result.rssi)
+      if (record?.serviceData?.keys?.any { it.uuid == FAST_PAIR } == true) pair.heard(result.device.address, result.rssi)
       val device = target ?: return
       val known = name
       val sameName = known != null && (result.scanRecord?.deviceName == known || result.device.name == known)
@@ -143,6 +153,8 @@ object BudsSignal {
     return mapOf(
       "state" to state, "name" to name, "scanning" to scanning,
       "linkDbm" to linkDbm, "linkCount" to linkCount, "scanDbm" to scanDbm, "scanCount" to scanCount,
+      "sonyDbm" to sony.dbm, "sonyCount" to sony.count, "sonySenders" to sony.senders,
+      "pairDbm" to pair.dbm, "pairCount" to pair.count, "pairSenders" to pair.senders,
     )
   }
 
@@ -164,6 +176,36 @@ object BudsSignal {
     scanning = false
     linkCount = 0
     scanCount = 0
+    sony.clear()
+    pair.clear()
     state = "idle"
   }
+
+  /** Announcements of one kind, by sender. Readings count only from the sender heard most. */
+  private class Senders {
+    private val heard = HashMap<String, Int>()
+    @Volatile var dbm = 0
+    @Volatile var count = 0
+    @Volatile var senders = 0
+
+    @Synchronized fun heard(address: String, rssi: Int) {
+      val times = (heard[address] ?: 0) + 1
+      heard[address] = times
+      senders = heard.size
+      if (times < heard.values.max()) return
+      dbm = rssi
+      count++
+    }
+
+    @Synchronized fun clear() {
+      heard.clear()
+      dbm = 0
+      count = 0
+      senders = 0
+    }
+  }
+
+  // The number Bluetooth assigned to Sony for marking its own announcements.
+  private const val SONY = 0x012D
+  private val FAST_PAIR = java.util.UUID.fromString("0000fe2c-0000-1000-8000-00805f9b34fb")
 }

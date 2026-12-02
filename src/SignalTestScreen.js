@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, PermissionsAndroid, Platform, ScrollView, Share, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
-import { describeSummary, RECORD_SECONDS, separation, signalReport, SPOTS, summarize } from './signalTest';
+import { describeSummary, METHODS, methodSeparation, RECORD_SECONDS, signalReport, SPOTS, summarize } from './signalTest';
 import { Action, styles } from './ui';
 
 const native = requireOptionalNativeModule('HeadAudio');
 const POLL_MS = 400;
-const IDLE = { state: 'idle', name: null, scanning: false, linkDbm: 0, linkCount: 0, scanDbm: 0, scanCount: 0 };
+const IDLE = { state: 'idle', name: null, scanning: false, sonySenders: 0, pairSenders: 0 };
+const NOTHING = Object.fromEntries(METHODS.map(({ key }) => [key, 0]));
 
 const STATES = {
   idle: 'Starting…',
@@ -41,7 +42,7 @@ export function SignalTest({ onBack }) {
   const [recording, setRecording] = useState(null);
   // The recording in progress: its place, when it ends and the readings so far.
   const run = useRef(null);
-  const seen = useRef({ link: 0, scan: 0 });
+  const seen = useRef(NOTHING);
 
   useEffect(() => {
     let timer;
@@ -58,15 +59,16 @@ export function SignalTest({ onBack }) {
         setSignal(next);
         const current = run.current;
         if (current) {
-          if (next.linkCount !== seen.current.link) current.link.push(next.linkDbm);
-          if (next.scanCount !== seen.current.scan) current.scan.push(next.scanDbm);
+          for (const { key } of METHODS) {
+            if (next[`${key}Count`] !== seen.current[key]) current.readings[key].push(next[`${key}Dbm`]);
+          }
           if (Date.now() >= current.until) {
             run.current = null;
             setRecording(null);
-            setRecorded((last) => ({ ...last, [current.key]: { link: current.link, scan: current.scan } }));
+            setRecorded((last) => ({ ...last, [current.key]: current.readings }));
           }
         }
-        seen.current = { link: next.linkCount, scan: next.scanCount };
+        seen.current = Object.fromEntries(METHODS.map(({ key }) => [key, next[`${key}Count`]]));
       }, POLL_MS);
     }).catch(() => setRefused(true));
     return () => {
@@ -85,11 +87,10 @@ export function SignalTest({ onBack }) {
   });
 
   function record(key) {
-    run.current = { key, until: Date.now() + RECORD_SECONDS * 1000, link: [], scan: [] };
+    run.current = { key, until: Date.now() + RECORD_SECONDS * 1000, readings: Object.fromEntries(METHODS.map((method) => [method.key, []])) };
     setRecording(key);
   }
 
-  const verdict = (method) => VERDICTS[separation(SPOTS.map(({ key }) => (recorded[key] ? summarize(recorded[key][method]) : null)))];
   const state = refused ? 'denied' : signal.state;
 
   return (
@@ -103,11 +104,17 @@ export function SignalTest({ onBack }) {
       <View style={styles.panel}>
         <Text accessibilityRole="header" style={styles.progress}>{signal.name ?? 'Earbuds'}</Text>
         <Text accessibilityLiveRegion="polite" style={styles.message}>{STATES[state] ?? state}</Text>
-        <Text style={styles.estimate}>Link · {signal.linkCount > 0 ? `${signal.linkDbm} dBm` : 'no reading'}</Text>
-        <Text style={styles.estimate}>Scan · {signal.scanCount > 0 ? `${signal.scanDbm} dBm` : 'no reading'}</Text>
+        {METHODS.map(({ key, label }) => (
+          <Text key={key} style={styles.estimate}>
+            {label} · {signal[`${key}Count`] > 0 ? `${signal[`${key}Dbm`]} dBm` : 'no reading'}
+          </Text>
+        ))}
         <Text style={styles.detail}>
-          Two ways of reading are tried. The link asks the earbuds directly. The scan listens for
-          their announcements, which some earbuds stop sending while connected.
+          Four ways of reading are tried. The link asks the earbuds directly. The others listen for
+          announcements: under the earbuds’ name, with Sony’s mark, or with the mark of Google’s
+          pairing service. The last two can also come from other devices nearby: {signal.sonySenders} with
+          Sony’s mark and {signal.pairSenders} with the pairing mark have been heard. Readings are
+          taken from the one heard most often.
         </Text>
       </View>
       {SPOTS.map(({ key, label, hint }) => (
@@ -116,8 +123,11 @@ export function SignalTest({ onBack }) {
           <Text style={styles.detail}>{hint}</Text>
           {recorded[key] && (
             <>
-              <Text style={styles.message}>Link · {describeSummary(summarize(recorded[key].link))}</Text>
-              <Text style={styles.message}>Scan · {describeSummary(summarize(recorded[key].scan))}</Text>
+              {METHODS.map((method) => (
+                <Text key={method.key} style={styles.message}>
+                  {method.label} · {describeSummary(summarize(recorded[key][method.key]))}
+                </Text>
+              ))}
             </>
           )}
           <Action
@@ -130,11 +140,14 @@ export function SignalTest({ onBack }) {
       ))}
       <View style={styles.panel}>
         <Text accessibilityRole="header" style={styles.progress}>Result</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.message}>Link: {verdict('link')}.</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.message}>Scan: {verdict('scan')}.</Text>
+        {METHODS.map(({ key, label }) => (
+          <Text key={key} accessibilityLiveRegion="polite" style={styles.message}>
+            {label}: {VERDICTS[methodSeparation(recorded, key)]}.
+          </Text>
+        ))}
         <Action
           label="Share the readings"
-          onPress={() => { void Share.share({ message: signalReport(signal.name, state, recorded) }).catch(() => {}); }}
+          onPress={() => { void Share.share({ message: signalReport(signal.name, state, recorded, { sony: signal.sonySenders, pair: signal.pairSenders }) }).catch(() => {}); }}
           disabled={Object.keys(recorded).length === 0}
         />
       </View>

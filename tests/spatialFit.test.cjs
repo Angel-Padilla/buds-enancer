@@ -103,7 +103,9 @@ test('signal readings are summed up and judged for whether places can be told ap
   // A farther place that is not weaker by more than the readings vary cannot be told apart.
   assert.equal(separation([steady(-45), steady(-46), steady(-70)]), 'overlap');
   assert.equal(separation([steady(-55), steady(-45), steady(-70)]), 'overlap');
-  const report = signalReport('WF-1000XM6', 'connected', { hand: { link: [-50, -54], scan: [] } });
-  assert.match(report, /In my hand\n  link: -52\.0 dBm, varies ±2\.0 \(2 readings\)\n  scan: no readings/);
+  const report = signalReport('WF-1000XM6', 'connected', { hand: { link: [-50, -54], scan: [], sony: [-60], pair: [] } }, { sony: 2, pair: 0 });
+  assert.match(report, /Devices heard: Sony 2, Pairing 0/);
+  assert.match(report, /In my hand\n  Link: -52\.0 dBm, varies ±2\.0 \(2 readings\)\n  By name: no readings\n  Sony: -60\.0 dBm/);
+  assert.match(report, /Link: incomplete\. By name: incomplete\. Sony: incomplete\. Pairing: incomplete\.$/);
   assert.match(report, /Across the room\n  not recorded/);
 });

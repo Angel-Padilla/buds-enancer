@@ -5,6 +5,16 @@ export const SPOTS = [
   { key: 'room', label: 'Across the room', hint: 'Leave it and walk a few steps away.' },
 ];
 
+// The ways of reading that are tried side by side. The link asks the earbuds directly. The
+// others listen for announcements: under the earbuds' own name, carrying Sony's maker code, or
+// carrying the mark of Google's pairing service.
+export const METHODS = [
+  { key: 'link', label: 'Link' },
+  { key: 'scan', label: 'By name' },
+  { key: 'sony', label: 'Sony' },
+  { key: 'pair', label: 'Pairing' },
+];
+
 export const RECORD_SECONDS = 8;
 // Fewer readings than this in one recording say too little about how much they vary.
 const ENOUGH = 5;
@@ -38,17 +48,21 @@ export function describeSummary(summary) {
   return line(summary);
 }
 
-// The whole test as text, for sharing. `recorded` maps a place to its readings per method.
-export function signalReport(name, state, recorded) {
-  const rows = SPOTS.flatMap(({ key, label }) => (recorded[key] ? [
-    `${label}`,
-    `  link: ${line(summarize(recorded[key].link))}`,
-    `  scan: ${line(summarize(recorded[key].scan))}`,
-  ] : [`${label}`, '  not recorded']));
-  const verdict = (method) => separation(SPOTS.map(({ key }) => (recorded[key] ? summarize(recorded[key][method]) : null)));
+// Whether the recorded places come out apart for one way of reading.
+export function methodSeparation(recorded, method) {
+  return separation(SPOTS.map(({ key }) => (recorded[key] ? summarize(recorded[key][method]) : null)));
+}
+
+// The whole test as text, for sharing. `recorded` maps a place to its readings per method, and
+// `senders` says how many devices the two kinds of marked announcements came from.
+export function signalReport(name, state, recorded, senders) {
+  const rows = SPOTS.flatMap(({ key, label }) => (recorded[key]
+    ? [label, ...METHODS.map((method) => `  ${method.label}: ${line(summarize(recorded[key][method.key]))}`)]
+    : [label, '  not recorded']));
   return [
     `Earbud signal test: ${name ?? 'no earbuds found'} (link ${state})`,
+    `Devices heard: Sony ${senders.sony}, Pairing ${senders.pair}`,
     ...rows,
-    `Link: ${verdict('link')}. Scan: ${verdict('scan')}.`,
+    METHODS.map((method) => `${method.label}: ${methodSeparation(recorded, method.key)}`).join('. ') + '.',
   ].join('\n');
 }
